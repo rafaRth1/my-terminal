@@ -1,8 +1,8 @@
 //! User settings from `$XDG_CONFIG_HOME/my-terminal/config.toml`:
 //!
 //! ```toml
-//! font_family = "FiraCode Nerd Font Mono"
-//! font_size = 14
+//! font_family = "JetBrainsMono Nerd Font"
+//! font_size = 13
 //! theme = "dark"   # or "light"
 //! ```
 //!

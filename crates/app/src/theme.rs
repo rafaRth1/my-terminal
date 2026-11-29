@@ -4,8 +4,8 @@ use gpui::{Hsla, Rgba};
 use term_core::alacritty_terminal::term::color::Colors;
 use term_core::alacritty_terminal::vte::ansi::{Color, NamedColor, Rgb};
 
-pub const FONT_FAMILY: &str = "FiraCode Nerd Font Mono";
-pub const FONT_SIZE: f32 = 14.0;
+pub const FONT_FAMILY: &str = "JetBrainsMono Nerd Font";
+pub const FONT_SIZE: f32 = 13.0;
 /// Line height as a multiple of the font size.
 pub const LINE_HEIGHT: f32 = 1.3;
 /// Space between the window edge and the grid, in pixels.
@@ -79,34 +79,34 @@ const fn rgb(hex: u32) -> Rgb {
 }
 
 impl Default for Theme {
-    /// Dark theme close to the reference screenshot: black background,
-    /// saturated diff greens and reds.
+    /// Neutral dark theme matching the app chrome: near-black background,
+    /// soft light-gray text, muted ANSI colors and a light block cursor.
     fn default() -> Self {
         Self {
             foreground: rgb(0x00d4_d4d4),
             background: rgb(0x000a_0a0a),
-            cursor: rgb(0x0058_a6ff),
-            selection: rgb(0x0026_4f78),
-            search_match: rgb(0x004d_3d10),
-            search_current: rgb(0x00e3_b341),
+            cursor: rgb(0x00e6_e6e6),
+            selection: rgb(0x0030_3846),
+            search_match: rgb(0x004a_3f1c),
+            search_current: rgb(0x00e5_c07b),
             search_current_fg: rgb(0x000a_0a0a),
             ansi: [
-                rgb(0x001a_1a1a), // black
-                rgb(0x00f4_4747), // red
-                rgb(0x003f_b950), // green
-                rgb(0x00d2_9922), // yellow
-                rgb(0x0058_a6ff), // blue
-                rgb(0x00bc_8cff), // magenta
-                rgb(0x0039_c5cf), // cyan
+                rgb(0x0024_2424), // black
+                rgb(0x00e0_6c75), // red
+                rgb(0x0098_c379), // green
+                rgb(0x00e5_c07b), // yellow
+                rgb(0x0061_afef), // blue
+                rgb(0x00c6_78dd), // magenta
+                rgb(0x0056_b6c2), // cyan
                 rgb(0x00d4_d4d4), // white
-                rgb(0x006e_7681), // bright black
-                rgb(0x00ff_7b72), // bright red
-                rgb(0x0056_d364), // bright green
-                rgb(0x00e3_b341), // bright yellow
-                rgb(0x0079_c0ff), // bright blue
-                rgb(0x00d2_a8ff), // bright magenta
-                rgb(0x0056_d4dd), // bright cyan
-                rgb(0x00ff_ffff), // bright white
+                rgb(0x005c_6370), // bright black
+                rgb(0x00f2_8b94), // bright red
+                rgb(0x00b5_e08f), // bright green
+                rgb(0x00f0_d197), // bright yellow
+                rgb(0x0082_c3ff), // bright blue
+                rgb(0x00d9_9cf0), // bright magenta
+                rgb(0x007c_cfd9), // bright cyan
+                rgb(0x00f5_f5f5), // bright white
             ],
         }
     }
