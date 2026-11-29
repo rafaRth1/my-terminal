@@ -1,5 +1,5 @@
 //! Command palette (Ctrl+Shift+P): a search field over every action, open
-//! session, saved session, agent and Claude account. ↑/↓ move, Enter runs,
+//! session, agent and Claude account. ↑/↓ move, Enter runs,
 //! Esc or a click outside closes.
 
 use gpui::prelude::FluentBuilder as _;
@@ -42,7 +42,6 @@ enum Command {
     SwitchAccount(String),
     OpenAgent(&'static str),
     GoTo(u64),
-    Resume(u64),
 }
 
 struct Entry {
@@ -173,15 +172,10 @@ impl Workspace {
                 }),
         );
         for item in self.sidebar_items(cx) {
-            let (verb, command) = if item.dormant {
-                ("Resume", Command::Resume(item.pane))
-            } else {
-                ("Go to", Command::GoTo(item.pane))
-            };
             entries.push(entry(
-                &format!("{verb}: {} — {}", item.title, item.project),
+                &format!("Go to: {} — {}", item.title, item.project),
                 None,
-                command,
+                Command::GoTo(item.pane),
             ));
         }
         entries
@@ -264,7 +258,6 @@ impl Workspace {
                 }
             }
             Command::GoTo(pane) => self.focus_pane_by_id(pane, window, cx),
-            Command::Resume(pane) => self.resume_dormant(pane, window, cx),
         }
     }
 

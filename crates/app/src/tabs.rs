@@ -10,8 +10,6 @@ pub const MIN_PANE_SHARE: f32 = 0.1;
 /// One tab: panes laid out left to right.
 #[derive(Debug)]
 pub struct Tab<P> {
-    /// Stable id, saved with the tab's sessions to restore the split.
-    id: u64,
     panes: Vec<P>,
     /// Share of the tab's width of each pane, in pane order.
     widths: Vec<f32>,
@@ -19,17 +17,12 @@ pub struct Tab<P> {
 }
 
 impl<P> Tab<P> {
-    fn new(pane: P, id: u64) -> Self {
+    fn new(pane: P) -> Self {
         Self {
-            id,
             panes: vec![pane],
             widths: vec![1.0],
             active_pane: 0,
         }
-    }
-
-    pub fn id(&self) -> u64 {
-        self.id
     }
 
     pub fn panes(&self) -> &[P] {
@@ -51,8 +44,6 @@ impl<P> Tab<P> {
 pub struct Tabs<P> {
     list: Vec<Tab<P>>,
     active: usize,
-    /// Id the next new tab gets.
-    next_id: u64,
 }
 
 impl<P> Default for Tabs<P> {
@@ -60,7 +51,6 @@ impl<P> Default for Tabs<P> {
         Self {
             list: Vec::new(),
             active: 0,
-            next_id: 0,
         }
     }
 }
@@ -70,6 +60,7 @@ impl<P: PartialEq> Tabs<P> {
         self.list.is_empty()
     }
 
+    #[cfg(test)]
     pub fn tabs(&self) -> &[Tab<P>] {
         &self.list
     }
@@ -95,66 +86,13 @@ impl<P: PartialEq> Tabs<P> {
 
     /// Adds a tab after the active one and activates it.
     pub fn open_tab(&mut self, pane: P) {
-        let id = self.take_id();
-        self.open_tab_with_id(pane, id);
-    }
-
-    /// Like [`Self::open_tab`], with tab id `id` (a restored split); later
-    /// tabs get higher ids.
-    pub fn open_tab_with_id(&mut self, pane: P, id: u64) {
-        self.reserve_ids_through(id);
         let index = if self.list.is_empty() {
             0
         } else {
             self.active + 1
         };
-        self.list.insert(index, Tab::new(pane, id));
+        self.list.insert(index, Tab::new(pane));
         self.active = index;
-    }
-
-    /// New tabs get ids above `id` (saved ids stay free for their splits).
-    pub fn reserve_ids_through(&mut self, id: u64) {
-        self.next_id = self.next_id.max(id.saturating_add(1));
-    }
-
-    /// The next free id (skipping ids in use, wrapping around).
-    fn take_id(&mut self) -> u64 {
-        let mut id = self.next_id;
-        while self.list.iter().any(|tab| tab.id == id) {
-            id = id.wrapping_add(1);
-        }
-        self.next_id = id.wrapping_add(1);
-        id
-    }
-
-    /// Id of the tab holding `pane`.
-    #[cfg(test)]
-    pub fn tab_id(&self, pane: &P) -> Option<u64> {
-        self.find(pane).map(|(tab, _)| self.list[tab].id)
-    }
-
-    /// Puts `pane` at `position` (clamped) in the tab with id `id`, with
-    /// `width` of it (the other panes shrink in proportion), and focuses it.
-    /// Gives the pane back when there is no such tab.
-    pub fn insert_into(&mut self, id: u64, pane: P, position: usize, width: f32) -> Result<(), P> {
-        let Some(index) = self.list.iter().position(|tab| tab.id == id) else {
-            return Err(pane);
-        };
-        let tab = &mut self.list[index];
-        let others = tab.panes.len();
-        #[allow(clippy::cast_precision_loss, reason = "a tab holds a handful of panes")]
-        let max = (1.0 - MIN_PANE_SHARE * others as f32).max(MIN_PANE_SHARE);
-        let width = if width.is_finite() { width } else { 0.5 };
-        let width = width.clamp(MIN_PANE_SHARE, max);
-        for share in &mut tab.widths {
-            *share *= 1.0 - width;
-        }
-        let position = position.min(others);
-        tab.panes.insert(position, pane);
-        tab.widths.insert(position, width);
-        tab.active_pane = position;
-        self.active = index;
-        Ok(())
     }
 
     /// Adds a pane right of the active pane, which gives it half its width,
@@ -222,8 +160,7 @@ impl<P: PartialEq> Tabs<P> {
         let Some(moved) = self.remove_pane(pane) else {
             return false;
         };
-        let id = self.take_id();
-        self.list.insert(tab_index + 1, Tab::new(moved, id));
+        self.list.insert(tab_index + 1, Tab::new(moved));
         if self.active > tab_index {
             self.active += 1;
         }
@@ -590,66 +527,5 @@ mod tests {
         assert!(!tabs.move_out_of_split(&9));
         assert_eq!(layout(&tabs), vec![vec![1], vec![2]]);
         assert_eq!(tabs.active_pane(), Some(&2));
-    }
-
-    #[test]
-    fn tabs_get_unique_ids() {
-        let mut tabs = Tabs::default();
-        tabs.open_tab(1);
-        tabs.open_tab(2);
-        let (a, b) = (tabs.tab_id(&1).unwrap(), tabs.tab_id(&2).unwrap());
-        assert_ne!(a, b);
-        tabs.split_active(3);
-        assert_eq!(tabs.tab_id(&3), Some(b));
-        assert!(tabs.move_out_of_split(&3));
-        let c = tabs.tab_id(&3).unwrap();
-        assert!(c != a && c != b);
-        assert_eq!(tabs.tab_id(&9), None);
-    }
-
-    #[test]
-    fn open_tab_with_id_keeps_it_and_new_ids_skip_it() {
-        let mut tabs = Tabs::default();
-        tabs.open_tab_with_id(1, 7);
-        assert_eq!(tabs.tab_id(&1), Some(7));
-        tabs.open_tab(2);
-        assert!(tabs.tab_id(&2).unwrap() > 7);
-        tabs.reserve_ids_through(40);
-        tabs.open_tab(3);
-        assert!(tabs.tab_id(&3).unwrap() > 40);
-    }
-
-    #[test]
-    fn insert_into_puts_the_pane_in_place_with_its_width() {
-        let mut tabs = Tabs::default();
-        tabs.open_tab_with_id(1, 3);
-        tabs.open_tab(5);
-        assert_eq!(tabs.insert_into(3, 2, 1, 0.3), Ok(()));
-        assert_eq!(layout(&tabs), vec![vec![1, 2], vec![5]]);
-        // The tab comes to the front, focused on the new pane.
-        assert_eq!(tabs.active_pane(), Some(&2));
-        assert_widths(&tabs, &[0.7, 0.3]);
-        assert_eq!(tabs.insert_into(3, 4, 0, 0.5), Ok(()));
-        assert_eq!(layout(&tabs), vec![vec![4, 1, 2], vec![5]]);
-        assert_widths(&tabs, &[0.5, 0.35, 0.15]);
-        // A position past the end appends; widths stay within limits.
-        assert_eq!(tabs.insert_into(3, 6, 99, 0.99), Ok(()));
-        assert_eq!(layout(&tabs)[0], vec![4, 1, 2, 6]);
-        let widths = widths(&tabs);
-        assert!(
-            (widths.iter().sum::<f32>() - 1.0).abs() < 1e-4,
-            "{widths:?}"
-        );
-        assert!(widths[3] <= 1.0 - 3.0 * MIN_PANE_SHARE + 1e-4, "{widths:?}");
-        // Unknown tab: the pane comes back.
-        assert_eq!(tabs.insert_into(77, 8, 0, 0.5), Err(8));
-    }
-
-    #[test]
-    fn huge_reserved_ids_never_overflow() {
-        let mut tabs = Tabs::default();
-        tabs.open_tab_with_id(1, u64::MAX);
-        tabs.open_tab(2);
-        assert_ne!(tabs.tab_id(&2), Some(u64::MAX));
     }
 }

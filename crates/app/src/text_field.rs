@@ -37,6 +37,10 @@ pub struct TextField {
     focus: FocusHandle,
     placeholder: SharedString,
     masked: bool,
+    /// Embedded SVG drawn before the text (e.g. a magnifier).
+    icon: Option<&'static str>,
+    /// Field height in pixels.
+    height: f32,
 }
 
 impl EventEmitter<TextFieldEvent> for TextField {}
@@ -48,7 +52,17 @@ impl TextField {
             focus: cx.focus_handle(),
             placeholder: placeholder.into(),
             masked,
+            icon: None,
+            height: 30.0,
         }
+    }
+
+    /// Draws `icon` (an embedded SVG path) before the text and makes the
+    /// field `height` pixels tall.
+    pub fn with_icon(mut self, icon: &'static str, height: f32) -> Self {
+        self.icon = Some(icon);
+        self.height = height;
+        self
     }
 
     pub fn text(&self) -> &str {
@@ -115,7 +129,8 @@ impl Render for TextField {
             )
             .flex()
             .items_center()
-            .h(px(30.0))
+            .h(px(self.height))
+            .gap_2()
             .px_2()
             .rounded_md()
             .border_1()
@@ -127,6 +142,15 @@ impl Render for TextField {
             .bg(chrome::color(chrome::TAB_ACTIVE_BG))
             .overflow_hidden()
             .whitespace_nowrap()
+            .when_some(self.icon, |field, icon| {
+                field.child(
+                    gpui::svg()
+                        .flex_none()
+                        .path(icon)
+                        .size(px(15.0))
+                        .text_color(chrome::color(chrome::TEXT_MUTED)),
+                )
+            })
             .child(
                 div()
                     .when(faint, |text| {

@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use gpui::{AssetSource, Result, SharedString};
 
 /// Path and bytes of every embedded file.
-const FILES: [(&str, &[u8]); 9] = [
+const FILES: [(&str, &[u8]); 17] = [
     (
         "icons/claude.svg",
         include_bytes!("../assets/icons/claude.svg"),
@@ -33,6 +33,20 @@ const FILES: [(&str, &[u8]); 9] = [
         include_bytes!("../assets/ui/settings.svg"),
     ),
     ("ui/git.svg", include_bytes!("../assets/ui/git.svg")),
+    ("ui/plus.svg", include_bytes!("../assets/ui/plus.svg")),
+    ("ui/sidebar.svg", include_bytes!("../assets/ui/sidebar.svg")),
+    ("ui/search.svg", include_bytes!("../assets/ui/search.svg")),
+    ("ui/folder.svg", include_bytes!("../assets/ui/folder.svg")),
+    (
+        "ui/folder-open.svg",
+        include_bytes!("../assets/ui/folder-open.svg"),
+    ),
+    (
+        "ui/sessions.svg",
+        include_bytes!("../assets/ui/sessions.svg"),
+    ),
+    ("ui/command.svg", include_bytes!("../assets/ui/command.svg")),
+    ("ui/logo.svg", include_bytes!("../assets/ui/logo.svg")),
 ];
 
 /// Serves [`FILES`]; registered with `Application::with_assets`.
@@ -94,7 +108,7 @@ mod tests {
     fn list_filters_by_prefix() {
         let icons = Assets.list("icons/").unwrap();
         assert_eq!(icons.len(), AGENTS.len());
-        assert_eq!(Assets.list("ui/").unwrap().len(), 4);
+        assert_eq!(Assets.list("ui/").unwrap().len(), 12);
         assert_eq!(Assets.list("other/").unwrap(), Vec::<SharedString>::new());
     }
 }

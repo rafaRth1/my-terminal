@@ -284,18 +284,6 @@ impl Accounts {
         })
     }
 
-    /// Account `name` for a resumed pane, without changing the active one.
-    pub fn pane_account_named(&self, name: &str) -> Result<PaneAccount, AccountError> {
-        if name == DEFAULT_ACCOUNT {
-            return Ok(PaneAccount::default());
-        }
-        let token = read_token(&self.path_of(name)?)?;
-        Ok(PaneAccount {
-            env: Some((TOKEN_ENV.to_owned(), token)),
-            badge: Some(name.to_owned()),
-        })
-    }
-
     /// Environment entry for a new pane: `None` for `Default`, otherwise
     /// [`TOKEN_ENV`] with the token read from disk now.
     pub fn active_env(&self) -> Result<Option<(String, String)>, AccountError> {
@@ -977,28 +965,5 @@ mod tests {
             assert!(!err.to_string().contains("secret"), "{err}");
             assert!(!format!("{err:?}").contains("secret"), "{err:?}");
         }
-    }
-
-    #[test]
-    fn pane_account_named_reads_that_token_without_selecting_it() {
-        let dir = TempDir::new();
-        dir.token("work.token", "tok-work\n", 0o600);
-        let (accounts, skipped) = Accounts::load(Some(dir.0.clone()));
-        assert_eq!(skipped.len(), 0);
-        let work = accounts.pane_account_named("work").unwrap();
-        assert_eq!(
-            work.env,
-            Some((TOKEN_ENV.to_owned(), "tok-work".to_owned()))
-        );
-        assert_eq!(work.badge.as_deref(), Some("work"));
-        assert_eq!(
-            accounts.pane_account_named(DEFAULT_ACCOUNT).unwrap(),
-            PaneAccount::default()
-        );
-        assert!(matches!(
-            accounts.pane_account_named("gone"),
-            Err(AccountError::UnknownAccount { .. })
-        ));
-        assert_eq!(accounts.active_name(), DEFAULT_ACCOUNT);
     }
 }

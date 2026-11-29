@@ -36,8 +36,6 @@ pub struct Item {
     pub active: bool,
     /// Shown in the active tab's split (the focused pane included).
     pub in_view: bool,
-    /// Saved from an earlier run and not started yet.
-    pub dormant: bool,
     /// Account the pane was started with; `None` for the default login.
     pub account: Option<SharedString>,
     /// Logo of the agent running in the pane (asset path, `0xRRGGBB`).
@@ -113,7 +111,6 @@ mod tests {
             elapsed: None,
             active: false,
             in_view: false,
-            dormant: false,
             account: None,
             icon: None,
         }

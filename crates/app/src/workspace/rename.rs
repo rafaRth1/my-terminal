@@ -1,6 +1,6 @@
 //! Renaming a session from the sidebar: the row's title becomes a text
 //! field; Enter keeps the name, Esc cancels, an empty name goes back to the
-//! automatic title. Names are saved with the session.
+//! automatic title. Names last while the session runs.
 
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, IntoElement, SharedString, Subscription, Window,
@@ -53,7 +53,6 @@ impl Workspace {
                 if let Some(renaming) = self.renaming.take() {
                     let name = saved::clean_name(renaming.field.read(cx).text());
                     self.set_session_name(renaming.pane, name);
-                    self.save_sessions(cx);
                 }
             }
             TextFieldEvent::Cancel => self.renaming = None,
@@ -67,8 +66,6 @@ impl Workspace {
     fn set_session_name(&mut self, pane: u64, name: Option<String>) {
         if let Some(meta) = self.panes.values_mut().find(|meta| meta.id == pane) {
             meta.name = name.map(SharedString::from);
-        } else if let Some(dormant) = self.dormant.iter_mut().find(|d| d.id == pane) {
-            dormant.session.name = name;
         }
     }
 

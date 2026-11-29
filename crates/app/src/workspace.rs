@@ -36,6 +36,7 @@ mod command_palette;
 mod git_panel;
 mod menu;
 mod panes;
+mod rail;
 mod rename;
 mod restore;
 mod session_menu;
@@ -44,9 +45,9 @@ mod settings_modal;
 use account_modal::AccountModal;
 
 const TITLEBAR_HEIGHT: f32 = 38.0;
-/// Opacity of saved sessions that are not started yet.
-const DORMANT_OPACITY: f32 = 0.55;
-const SIDEBAR_WIDTH: f32 = 270.0;
+const SIDEBAR_WIDTH: f32 = 290.0;
+/// Left offset of a group's session list, under the middle of the folder.
+const GUIDE_INDENT: f32 = 23.0;
 /// How often pane directories and elapsed times refresh.
 const REFRESH_INTERVAL: Duration = Duration::from_secs(2);
 
@@ -58,15 +59,21 @@ pub(crate) mod chrome {
         rgb(hex).into()
     }
 
-    pub const SIDEBAR_BG: u32 = 0x000e_0e0e;
-    pub const TITLEBAR_BG: u32 = 0x0011_1111;
+    // Panels (rail, sidebar, title bar) a step lighter than the near-black
+    // content; soft borders; selection and badges in neutral grays.
+    pub const SIDEBAR_BG: u32 = 0x0016_1616;
+    pub const TITLEBAR_BG: u32 = 0x0016_1616;
     pub const TAB_ACTIVE_BG: u32 = 0x000a_0a0a;
-    pub const HOVER_BG: u32 = 0x001c_1c1c;
-    pub const SELECTED_BG: u32 = 0x0022_2222;
-    pub const TEXT: u32 = 0x00e6_e6e6;
-    pub const TEXT_MUTED: u32 = 0x0080_8080;
-    pub const TEXT_FAINT: u32 = 0x0058_5858;
-    pub const BORDER: u32 = 0x0024_2424;
+    pub const HOVER_BG: u32 = 0x0021_2121;
+    pub const SELECTED_BG: u32 = 0x002b_2b2b;
+    /// Count badges.
+    pub const BADGE_BG: u32 = 0x0026_2626;
+    /// Track behind a segmented control.
+    pub const SEGMENT_BG: u32 = 0x000c_0c0c;
+    pub const TEXT: u32 = 0x00ec_ecec;
+    pub const TEXT_MUTED: u32 = 0x008e_8e8e;
+    pub const TEXT_FAINT: u32 = 0x0060_6060;
+    pub const BORDER: u32 = 0x0026_2626;
     pub const CLOSE_HOVER_BG: u32 = 0x00c4_2b1c;
     pub const WORKING: u32 = 0x0058_a6ff;
     pub const WAITING: u32 = 0x00e3_b341;
@@ -88,8 +95,6 @@ struct PaneMeta {
     running: Option<&'static crate::agents::Agent>,
     /// Name the user gave the session; shown instead of the automatic title.
     name: Option<SharedString>,
-    /// Place in its split when it was restored from a saved one.
-    split_position: Option<usize>,
     _subscription: Subscription,
 }
 
@@ -139,10 +144,6 @@ pub struct Workspace {
     palette: Option<command_palette::CommandPalette>,
     /// Where sessions are saved; `None` without a home directory.
     saved_path: Option<PathBuf>,
-    /// Last text written there, to skip writes when nothing changed.
-    last_saved: Option<String>,
-    /// Saved sessions not resumed yet.
-    dormant: Vec<restore::Dormant>,
     /// Projects whose sidebar group is collapsed.
     collapsed: HashSet<SharedString>,
     /// Variables of a Claude Code session that started the app, hidden from
@@ -179,7 +180,8 @@ impl Workspace {
             }
         };
 
-        let search = cx.new(|cx| TextField::new("Search agents", false, cx));
+        let search =
+            cx.new(|cx| TextField::new("Search...", false, cx).with_icon("ui/search.svg", 36.0));
         let search_subscription = cx.subscribe_in(&search, window, |this, _, event, window, cx| {
             this.on_search_event(*event, window, cx);
         });
@@ -212,8 +214,6 @@ impl Workspace {
             git_panel: None,
             palette: None,
             saved_path: crate::saved::default_path(),
-            last_saved: None,
-            dormant: Vec::new(),
             collapsed: HashSet::new(),
             strip_env: crate::agents::parent_session_vars(
                 std::env::vars_os().map(|(key, _)| key.to_string_lossy().into_owned()),
@@ -303,7 +303,6 @@ impl Workspace {
         if changed && self.sidebar_visible {
             cx.notify();
         }
-        self.save_sessions(cx);
     }
 
     /// Follows the transcript of every Claude Code session; `true` when a
@@ -452,7 +451,6 @@ impl Workspace {
                 account: account.badge.map(SharedString::from),
                 running: None,
                 name: None,
-                split_position: None,
                 _subscription: subscription,
             },
         );
@@ -534,7 +532,6 @@ impl Workspace {
         if let Some(removed) = self.tabs.remove_pane(view) {
             self.forget_pane(&removed);
         }
-        self.save_sessions(cx);
         self.after_close(window, cx);
     }
 
@@ -601,7 +598,6 @@ impl Workspace {
         for pane in self.tabs.close_active_tab() {
             self.forget_pane(&pane);
         }
-        self.save_sessions(cx);
         self.after_close(window, cx);
     }
 
@@ -780,7 +776,6 @@ impl Workspace {
                     elapsed: agent.map(|a| format_elapsed(now - a.since).into()),
                     active: active == Some(pane.entity_id()),
                     in_view: in_view.contains(&pane.entity_id()),
-                    dormant: false,
                     account: meta.account.clone(),
                     icon: meta
                         .running
@@ -791,73 +786,53 @@ impl Workspace {
                         .map(|running| (running.icon, running.color)),
                 })
             })
-            .chain(self.dormant.iter().map(|dormant| {
-                let session = &dormant.session;
-                let agent = session
-                    .agent
-                    .as_deref()
-                    .and_then(|id| crate::agents::AGENTS.iter().find(|a| a.id == id));
-                Item {
-                    pane: dormant.id,
-                    project: session
-                        .dir
-                        .as_deref()
-                        .map_or_else(|| "~".to_owned(), project_name)
-                        .into(),
-                    title: session
-                        .name
-                        .clone()
-                        .unwrap_or_else(|| session.title.clone())
-                        .into(),
-                    subtitle: "Saved · click to resume".into(),
-                    status: None,
-                    elapsed: None,
-                    active: false,
-                    in_view: false,
-                    dormant: true,
-                    account: session.account.clone().map(SharedString::from),
-                    icon: agent.map(|agent| (agent.icon, agent.color)),
-                }
-            }))
             .collect()
     }
 
-    fn render_sidebar(&self, rounding: Rounding, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let query = self.search.read(cx).text().to_owned();
         let searching = !query.trim().is_empty();
         let items = sidebar::search(self.sidebar_items(cx), &query);
         let counts = sidebar::counts(&items);
         let groups = sidebar::group(items, self.filter);
 
-        let new_session = div()
-            .id("new-session")
+        // Header: title (also drags the window), new session, hide sidebar.
+        let header = div()
             .flex()
+            .flex_none()
             .items_center()
-            .justify_between()
-            .mx_2()
-            .px_3()
-            .py_2()
-            .rounded_md()
-            .bg(color(chrome::HOVER_BG))
-            .hover(|s| s.bg(color(chrome::SELECTED_BG)))
-            .on_click(cx.listener(|this, _, window, cx| this.new_tab(&NewTab, window, cx)))
-            .child("New session")
+            .gap_1()
+            .h(px(TITLEBAR_HEIGHT))
+            .pl_4()
+            .pr_2()
+            .border_b_1()
+            .border_color(color(chrome::BORDER))
             .child(
                 div()
-                    .text_color(color(chrome::TEXT_FAINT))
-                    .text_size(px(11.0))
-                    .child("Ctrl+Shift+T"),
+                    .id("sidebar-title")
+                    .flex_1()
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .text_size(px(15.0))
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move())
+                    .child("Sessions"),
+            )
+            .child(
+                header_button("sidebar-new", "ui/plus.svg", "New session (Ctrl+Shift+T)")
+                    .on_click(cx.listener(|this, _, window, cx| this.new_tab(&NewTab, window, cx))),
+            )
+            .child(
+                header_button(
+                    "sidebar-hide",
+                    "ui/sidebar.svg",
+                    "Hide sidebar (Ctrl+Shift+B)",
+                )
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.toggle_sidebar(&ToggleSidebar, window, cx);
+                })),
             );
-
-        let filters = self.render_filters(counts, cx);
-        let search = div().flex_none().mx_2().child(self.search.clone()).child(
-            div()
-                .px_1()
-                .pt_1()
-                .text_size(px(10.5))
-                .text_color(color(chrome::TEXT_FAINT))
-                .child("Ctrl+Shift+K to search · Enter opens · Esc clears"),
-        );
 
         let list = div()
             .id("sidebar-list")
@@ -866,6 +841,7 @@ impl Workspace {
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
+            .pt_1()
             .pb_2()
             .children(
                 groups
@@ -876,30 +852,20 @@ impl Workspace {
                     }),
             );
 
-        // Top strip lines up with the title bar and also drags the window.
-        let top = div()
-            .id("sidebar-top")
-            .flex_none()
-            .h(px(TITLEBAR_HEIGHT))
-            .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move());
-
-        rounding
-            .left_only()
-            .apply(div())
+        div()
             .flex()
             .flex_col()
             .flex_none()
             .w(px(SIDEBAR_WIDTH))
             .h_full()
-            .gap_2()
+            .gap_3()
             .bg(color(chrome::SIDEBAR_BG))
             .border_r_1()
             .border_color(color(chrome::BORDER))
-            .text_size(px(13.0))
-            .child(top)
-            .child(new_session)
-            .child(search)
-            .child(filters)
+            .text_size(px(14.0))
+            .child(header)
+            .child(div().flex_none().px_3().child(self.search.clone()))
+            .child(self.render_filters(counts, cx))
             .child(list)
             .child(self.render_agent_bar(cx))
             .child(self.render_account_error())
@@ -924,13 +890,14 @@ impl Workspace {
         )
     }
 
+    /// All / Waiting / Working as a segmented control.
     fn render_filters(&self, counts: sidebar::Counts, cx: &mut Context<Self>) -> AnyElement {
-        let filter_button = |filter: Filter, label: String, cx: &mut Context<Self>| {
+        let segment = |filter: Filter, label: String, cx: &mut Context<Self>| {
             let selected = self.filter == filter;
             div()
                 .id(SharedString::from(format!("filter-{label}")))
                 .flex_1()
-                .py_1()
+                .py_1p5()
                 .rounded_md()
                 .text_center()
                 .text_color(color(if selected {
@@ -939,7 +906,9 @@ impl Workspace {
                     chrome::TEXT_MUTED
                 }))
                 .when(selected, |b| b.bg(color(chrome::SELECTED_BG)))
-                .when(!selected, |b| b.hover(|s| s.bg(color(chrome::HOVER_BG))))
+                .when(!selected, |b| {
+                    b.hover(|s| s.text_color(color(chrome::TEXT)))
+                })
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.filter = filter;
                     cx.notify();
@@ -949,23 +918,22 @@ impl Workspace {
 
         div()
             .flex()
+            .flex_none()
             .gap_1()
-            .mx_2()
+            .mx_3()
             .p_1()
-            .rounded_md()
-            .bg(color(chrome::TITLEBAR_BG))
-            .text_size(px(12.0))
-            .child(filter_button(
-                Filter::All,
-                format!("All {}", counts.all),
-                cx,
-            ))
-            .child(filter_button(
+            .rounded_lg()
+            .bg(color(chrome::SEGMENT_BG))
+            .border_1()
+            .border_color(color(chrome::BORDER))
+            .text_size(px(13.0))
+            .child(segment(Filter::All, format!("All {}", counts.all), cx))
+            .child(segment(
                 Filter::Waiting,
                 format!("Waiting {}", counts.waiting),
                 cx,
             ))
-            .child(filter_button(
+            .child(segment(
                 Filter::Working,
                 format!("Working {}", counts.working),
                 cx,
@@ -989,30 +957,57 @@ impl Workspace {
         let header = div()
             .id(("group", index))
             .flex()
-            .gap_1()
+            .items_center()
+            .gap_2()
             .mx_2()
             .px_2()
-            .pt_3()
-            .pb_1()
+            .py_1p5()
             .rounded_md()
-            .text_size(px(11.0))
-            .text_color(color(chrome::TEXT_FAINT))
-            .hover(|s| s.text_color(color(chrome::TEXT_MUTED)))
+            .text_color(color(chrome::TEXT_MUTED))
+            .hover(|s| {
+                s.bg(color(chrome::HOVER_BG))
+                    .text_color(color(chrome::TEXT))
+            })
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_group(&toggle, cx)))
-            .child(if collapsed { "▸" } else { "▾" })
-            .child(project)
-            .when(collapsed, |header| header.child(format!("({count})")));
+            .child(
+                svg()
+                    .flex_none()
+                    .path(if collapsed {
+                        "ui/folder.svg"
+                    } else {
+                        "ui/folder-open.svg"
+                    })
+                    .size(px(16.0))
+                    .text_color(color(chrome::TEXT_MUTED)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_ellipsis()
+                    .whitespace_nowrap()
+                    .child(project),
+            )
+            .child(count_badge(count));
         div()
             .flex()
             .flex_col()
             .child(header)
             .when(!collapsed, |group| {
                 group.child(
-                    // A small gap keeps highlighted rows of one split apart.
+                    // Sessions hang from the folder with a guide line; a
+                    // small gap keeps highlighted rows of one split apart.
                     div()
                         .flex()
                         .flex_col()
                         .gap_1()
+                        .ml(px(GUIDE_INDENT))
+                        .mr_2()
+                        .my_0p5()
+                        .pl_1()
+                        .border_l_1()
+                        .border_color(color(chrome::BORDER))
                         .children(items.into_iter().map(|item| self.render_item(item, cx))),
                 )
             })
@@ -1036,7 +1031,7 @@ impl Workspace {
             .id(("agent", usize::try_from(pane).unwrap_or(usize::MAX)))
             .flex()
             .gap_2()
-            .mx_2()
+            .ml_1()
             .px_2()
             .py_1p5()
             .rounded_md()
@@ -1045,13 +1040,8 @@ impl Workspace {
             .when(!item.in_view, |row| {
                 row.hover(|s| s.bg(color(chrome::HOVER_BG)))
             })
-            .when(item.dormant, |row| row.opacity(DORMANT_OPACITY))
             .on_click(cx.listener(move |this, _, window, cx| {
-                if this.is_dormant(pane) {
-                    this.resume_dormant(pane, window, cx);
-                } else {
-                    this.focus_pane_by_id(pane, window, cx);
-                }
+                this.focus_pane_by_id(pane, window, cx);
             }))
             .on_mouse_down(
                 MouseButton::Right,
@@ -1129,21 +1119,6 @@ impl Workspace {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let toggle = div()
-            .id("toggle-sidebar")
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .w(px(TITLEBAR_HEIGHT))
-            .h_full()
-            .text_color(color(chrome::TEXT_MUTED))
-            .hover(|style| style.bg(color(chrome::HOVER_BG)))
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.toggle_sidebar(&ToggleSidebar, window, cx);
-            }))
-            .child("☰");
-
         // Empty title bar space drags the window; double click maximizes.
         let drag_area = div().id("drag-area").flex_1().h_full().on_mouse_down(
             MouseButton::Left,
@@ -1166,7 +1141,6 @@ impl Workspace {
             .border_b_1()
             .border_color(color(chrome::BORDER))
             .text_size(px(13.0))
-            .child(toggle)
             .child(drag_area)
             .child(self.render_pane_buttons(cx))
             .child(window_controls(window))
@@ -1183,11 +1157,8 @@ impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rounding = Rounding::from_decorations(window.window_decorations());
         // The title bar owns the top-left corner only when the sidebar is hidden.
-        let titlebar_rounding = if self.sidebar_visible {
-            rounding.right_only()
-        } else {
-            rounding
-        };
+        // The rail owns the top-left corner; the title bar the top-right one.
+        let titlebar_rounding = rounding.right_only();
 
         let content = rounding
             .apply(div())
@@ -1225,8 +1196,9 @@ impl Render for Workspace {
             .size_full()
             .bg(rgb(chrome::TAB_ACTIVE_BG))
             .text_color(rgb(chrome::TEXT))
+            .child(self.render_rail(rounding.left_only(), cx))
             .when(self.sidebar_visible, |root| {
-                root.child(self.render_sidebar(rounding, cx))
+                root.child(self.render_sidebar(cx))
             })
             .child(
                 div()
@@ -1383,6 +1355,46 @@ fn window_controls(window: &Window) -> impl IntoElement {
 
 fn color(hex: u32) -> Hsla {
     rgb(hex).into()
+}
+
+/// Small icon button for the sidebar header.
+fn header_button(
+    id: &'static str,
+    icon: &'static str,
+    tooltip: &'static str,
+) -> gpui::Stateful<gpui::Div> {
+    let tooltip = SharedString::from(tooltip);
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(28.0))
+        .rounded_md()
+        .hover(|b| b.bg(color(chrome::HOVER_BG)))
+        .tooltip(move |_, cx| cx.new(|_| agent_bar::TextTooltip(tooltip.clone())).into())
+        .child(
+            svg()
+                .path(icon)
+                .size(px(16.0))
+                .text_color(color(chrome::TEXT_MUTED)),
+        )
+}
+
+/// Rounded counter on the right of a group.
+fn count_badge(count: usize) -> gpui::Div {
+    div()
+        .flex_none()
+        .min_w(px(24.0))
+        .px_1p5()
+        .py_0p5()
+        .rounded_md()
+        .bg(color(chrome::BADGE_BG))
+        .text_center()
+        .text_size(px(12.0))
+        .text_color(color(chrome::TEXT_MUTED))
+        .child(count.to_string())
 }
 
 #[cfg(test)]

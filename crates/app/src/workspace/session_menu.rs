@@ -1,6 +1,5 @@
 //! Right-click menu of a sidebar session: adds a session that is not on
-//! screen to the visible split, takes one out of it, renames it, or forgets
-//! a saved session that was not resumed.
+//! screen to the visible split, takes one out of it, or renames it.
 
 use gpui::{AnyElement, Context, ElementId, Pixels, Point, Window};
 
@@ -12,8 +11,6 @@ enum SessionAction {
     AddToSplit,
     RemoveFromSplit,
     Rename,
-    /// Drop a saved session that was not resumed.
-    Forget,
 }
 
 impl SessionAction {
@@ -22,7 +19,6 @@ impl SessionAction {
             Self::AddToSplit => "Add to split",
             Self::RemoveFromSplit => "Remove from split",
             Self::Rename => "Rename",
-            Self::Forget => "Forget session",
         }
     }
 }
@@ -38,9 +34,8 @@ pub(super) struct SessionMenu {
 }
 
 impl Workspace {
-    /// Opens the menu of sidebar item `pane`: saved sessions can be renamed
-    /// or forgotten; live ones renamed, and added to the split when off
-    /// screen or removed from a split of two or more.
+    /// Opens the menu of sidebar item `pane`: rename, plus add to the split
+    /// when off screen or remove from a split of two or more.
     pub(super) fn open_session_menu(
         &mut self,
         pane: u64,
@@ -48,24 +43,20 @@ impl Workspace {
         position: Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
-        let actions = if self.is_dormant(pane) {
-            vec![SessionAction::Rename, SessionAction::Forget]
-        } else {
-            let Some(view) = self.pane_by_id(pane) else {
-                return;
-            };
-            let split = self.tabs.active_tab().map(crate::tabs::Tab::panes);
-            let split_action = match split {
-                Some(panes) if panes.contains(&view) => {
-                    (panes.len() > 1).then_some(SessionAction::RemoveFromSplit)
-                }
-                _ => Some(SessionAction::AddToSplit),
-            };
-            split_action
-                .into_iter()
-                .chain([SessionAction::Rename])
-                .collect()
+        let Some(view) = self.pane_by_id(pane) else {
+            return;
         };
+        let split = self.tabs.active_tab().map(crate::tabs::Tab::panes);
+        let split_action = match split {
+            Some(panes) if panes.contains(&view) => {
+                (panes.len() > 1).then_some(SessionAction::RemoveFromSplit)
+            }
+            _ => Some(SessionAction::AddToSplit),
+        };
+        let actions = split_action
+            .into_iter()
+            .chain([SessionAction::Rename])
+            .collect();
         self.session_menu = Some(SessionMenu {
             pane,
             title,
@@ -85,7 +76,6 @@ impl Workspace {
     ) {
         self.session_menu = None;
         match action {
-            SessionAction::Forget => self.forget_dormant(pane, cx),
             SessionAction::Rename => self.start_rename(pane, title, window, cx),
             SessionAction::AddToSplit => {
                 if let Some(view) = self.pane_by_id(pane)
