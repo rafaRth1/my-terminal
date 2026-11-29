@@ -4,7 +4,11 @@ Terminal ligera escrita en Rust para trabajar con sesiones de Claude Code y
 otros agentes CLI: una terminal real con pestañas, paneles divididos, una barra
 lateral de agentes y cambio de cuenta con un clic.
 
-![my-terminal con la barra lateral de sesiones y la barra de agentes](docs/screenshot.png)
+![Recorrido por my-terminal: sesiones, paneles divididos, panel de git, paleta de comandos, búsqueda, uso de los agentes y configuración](docs/tour.gif)
+
+*Recorrido animado: sesiones y barra de agentes, paneles divididos, panel de
+git, paleta de comandos, búsqueda en la salida, uso de los agentes y
+configuración.*
 
 ## Estructura
 
