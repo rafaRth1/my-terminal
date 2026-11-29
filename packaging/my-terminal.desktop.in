@@ -9,4 +9,4 @@ Terminal=false
 Categories=System;TerminalEmulator;
 Keywords=terminal;shell;claude;agent;
 StartupWMClass=my-terminal
-StartupNotify=true
+StartupNotify=false
