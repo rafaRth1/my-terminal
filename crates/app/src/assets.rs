@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use gpui::{AssetSource, Result, SharedString};
 
 /// Path and bytes of every embedded file.
-const FILES: [(&str, &[u8]); 17] = [
+const FILES: [(&str, &[u8]); 18] = [
     (
         "icons/claude.svg",
         include_bytes!("../assets/icons/claude.svg"),
@@ -47,6 +47,7 @@ const FILES: [(&str, &[u8]); 17] = [
     ),
     ("ui/command.svg", include_bytes!("../assets/ui/command.svg")),
     ("ui/logo.svg", include_bytes!("../assets/ui/logo.svg")),
+    ("ui/chart.svg", include_bytes!("../assets/ui/chart.svg")),
 ];
 
 /// Serves [`FILES`]; registered with `Application::with_assets`.
@@ -108,7 +109,7 @@ mod tests {
     fn list_filters_by_prefix() {
         let icons = Assets.list("icons/").unwrap();
         assert_eq!(icons.len(), AGENTS.len());
-        assert_eq!(Assets.list("ui/").unwrap().len(), 12);
+        assert_eq!(Assets.list("ui/").unwrap().len(), 13);
         assert_eq!(Assets.list("other/").unwrap(), Vec::<SharedString>::new());
     }
 }

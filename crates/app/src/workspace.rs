@@ -22,7 +22,7 @@ use crate::accounts::{self, Accounts, DEFAULT_ACCOUNT, PaneAccount, TOKEN_ENV};
 use crate::actions::{
     ClosePane, CloseTab, FindInTerminal, FocusNextPane, FocusPrevPane, FocusSearch, NewTab,
     NextTab, PrevTab, SplitRight, SwitchAccount, ToggleGitPanel, TogglePalette, ToggleSidebar,
-    WORKSPACE_CONTEXT, ZoomIn, ZoomOut, ZoomReset,
+    ToggleUsage, WORKSPACE_CONTEXT, ZoomIn, ZoomOut, ZoomReset,
 };
 use crate::decorations::{Rounding, WindowFrame};
 use crate::sidebar::{self, Filter, Item};
@@ -41,6 +41,7 @@ mod rename;
 mod restore;
 mod session_menu;
 mod settings_modal;
+mod usage_panel;
 
 use account_modal::AccountModal;
 
@@ -142,6 +143,8 @@ pub struct Workspace {
     git_panel: Option<git_panel::GitPanel>,
     /// Open command palette.
     palette: Option<command_palette::CommandPalette>,
+    /// Open agent usage dashboard; dropped (with its data) when closed.
+    usage: Option<usage_panel::UsagePanel>,
     /// Where sessions are saved; `None` without a home directory.
     saved_path: Option<PathBuf>,
     /// Projects whose sidebar group is collapsed.
@@ -213,6 +216,7 @@ impl Workspace {
             settings_modal: None,
             git_panel: None,
             palette: None,
+            usage: None,
             saved_path: crate::saved::default_path(),
             collapsed: HashSet::new(),
             strip_env: crate::agents::parent_session_vars(
@@ -1041,6 +1045,8 @@ impl Workspace {
                 row.hover(|s| s.bg(color(chrome::HOVER_BG)))
             })
             .on_click(cx.listener(move |this, _, window, cx| {
+                // Opening a session leaves the usage dashboard so it shows.
+                this.usage = None;
                 this.focus_pane_by_id(pane, window, cx);
             }))
             .on_mouse_down(
@@ -1183,6 +1189,9 @@ impl Render for Workspace {
             .on_action(cx.listener(|_, _: &ZoomOut, window, cx| {
                 Self::zoom(Some(-1), window, cx);
             }))
+            .on_action(cx.listener(|this, _: &ToggleUsage, window, cx| {
+                this.toggle_usage(window, cx);
+            }))
             .on_action(cx.listener(|this, _: &TogglePalette, window, cx| {
                 this.toggle_palette(window, cx);
             }))
@@ -1214,8 +1223,12 @@ impl Render for Workspace {
                             .flex_1()
                             .min_w_0()
                             .min_h_0()
+                            // The usage dashboard covers only this area, so the
+                            // rail, sidebar and title bar stay visible.
+                            .relative()
                             .child(self.render_panes(cx))
-                            .when_some(self.render_git_panel(cx), ParentElement::child),
+                            .when_some(self.render_git_panel(cx), ParentElement::child)
+                            .when_some(self.render_usage(cx), ParentElement::child),
                     ),
             )
             .relative()

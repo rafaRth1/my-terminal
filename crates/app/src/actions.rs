@@ -25,6 +25,7 @@ actions!(
         ZoomReset,
         ToggleGitPanel,
         TogglePalette,
+        ToggleUsage,
     ]
 );
 
@@ -63,6 +64,7 @@ pub fn bind_default_keys(cx: &mut App) {
         KeyBinding::new("ctrl-0", ZoomReset, Some(SHORTCUT_CONTEXT)),
         KeyBinding::new("ctrl-shift-g", ToggleGitPanel, Some(SHORTCUT_CONTEXT)),
         KeyBinding::new("ctrl-shift-p", TogglePalette, Some(SHORTCUT_CONTEXT)),
+        KeyBinding::new("ctrl-shift-u", ToggleUsage, Some(SHORTCUT_CONTEXT)),
     ]);
 }
 

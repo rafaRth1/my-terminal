@@ -77,6 +77,15 @@ impl Workspace {
                 )
                 .on_click(cx.listener(|this, _, window, cx| this.toggle_palette(window, cx))),
             )
+            .child(
+                rail_button(
+                    "rail-usage",
+                    "ui/chart.svg",
+                    "Agent usage (Ctrl+Shift+U)",
+                    self.usage.is_some(),
+                )
+                .on_click(cx.listener(|this, _, window, cx| this.toggle_usage(window, cx))),
+            )
             .child(div().flex_1())
             .child(
                 rail_button(

@@ -67,6 +67,7 @@ cargo run --release -p app
 | `Ctrl+Shift+K` | Buscar sesiones en la barra lateral (Enter abre la primera, Esc limpia) |
 | `Ctrl+Shift+P` | Paleta de comandos |
 | `Ctrl+Shift+G` | Mostrar / ocultar el panel de git |
+| `Ctrl+Shift+U` | Mostrar / ocultar el uso de los agentes |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Agrandar / achicar / restablecer la fuente de todos los paneles |
 | `Ctrl+clic` | Abrir la URL o la ruta `archivo:línea` bajo el ratón |
 | `Ctrl+Shift+C` | Copiar la selección |
@@ -79,7 +80,8 @@ recorren el historial; en programas de pantalla completa envía flechas, o
 eventos de rueda si el programa sigue el ratón.
 
 A la izquierda hay una columna angosta de íconos: el logo, Sesiones (muestra u
-oculta la barra lateral), Git, la paleta de comandos y, abajo, Configuración.
+oculta la barra lateral), Git, la paleta de comandos, el uso de los agentes y,
+abajo, Configuración.
 La barra lateral tiene arriba **+** (nueva sesión) y el botón para ocultarla,
 el buscador y los filtros; cada proyecto es una carpeta con su contador y sus
 sesiones colgando de una línea guía.
@@ -143,6 +145,38 @@ muestra su diff contra `HEAD` (un archivo nuevo aparece entero como agregado);
 abierto y con ⟳. Es de solo lectura: usa el `git` del sistema sin tomar
 bloqueos opcionales, así que no interfiere con un agente que esté usando git
 en el mismo repositorio.
+
+## Uso de los agentes
+
+El ícono de gráfico de la columna de la izquierda (o `Ctrl+Shift+U`) abre una
+vista con el uso de Claude Code y Codex, leído de sus propios registros
+locales (`~/.claude/projects/**/*.jsonl` y `~/.codex/sessions/**/*.jsonl`).
+La vista ocupa el lugar de los paneles: la columna de íconos, la barra lateral
+y la barra de título siguen visibles, y un clic en una sesión de la barra
+lateral la cierra y muestra esa sesión. Arriba se elige el período (7, 30 o 90
+días, o todo); Esc cierra.
+
+- **Tarjetas**: tokens de entrada (y qué parte vino de la caché), tokens de
+  salida (y cuántos por turno), tareas (y turnos) y tiempo de agente (y cuántas
+  sesiones como máximo trabajaron en una misma hora). Cada una tiene un
+  minigráfico y el cambio respecto del período anterior, si hubo actividad en
+  él.
+- **Tokens by day**: entrada hacia arriba, salida hacia abajo; los períodos
+  largos se agrupan en a lo sumo 60 barras.
+- **When they work**: día de la semana × hora local.
+- **Models** y **Agents**: tokens, tareas y tiempo por modelo y por agente.
+
+Una tarea es un mensaje escrito por la persona; un turno, una respuesta del
+modelo. El tiempo de Claude Code suma los intervalos de hasta 5 minutos entre
+líneas de un mismo registro; el de Codex, la duración que informa cada tarea.
+
+Los registros se leen en segundo plano solo al abrir la vista, y en memoria
+quedan solo los totales. Una caché por archivo
+(`$XDG_CACHE_HOME/my-terminal/usage.json`, por defecto en `~/.cache`) evita
+releer los archivos que no cambiaron: la primera apertura tarda alrededor de un
+segundo con unos 150 registros; las siguientes, milisegundos. Cerrada, la
+vista no ejecuta nada. Abrirla sube la memoria unos 12 MB, que el asignador
+de memoria del sistema conserva para reutilizar después de cerrarla.
 
 ## Configuración
 

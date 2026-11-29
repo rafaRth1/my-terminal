@@ -37,6 +37,7 @@ enum Command {
     FindInTerminal,
     SearchSessions,
     Settings,
+    Usage,
     Accounts,
     Zoom(Option<i32>),
     SwitchAccount(String),
@@ -140,6 +141,7 @@ impl Workspace {
                 Command::SearchSessions,
             ),
             entry("Settings", None, Command::Settings),
+            entry("Agent usage", Some("Ctrl+Shift+U"), Command::Usage),
             entry("Claude accounts", None, Command::Accounts),
             entry("Zoom in", Some("Ctrl+="), Command::Zoom(Some(1))),
             entry("Zoom out", Some("Ctrl+-"), Command::Zoom(Some(-1))),
@@ -244,6 +246,7 @@ impl Workspace {
             Command::FindInTerminal => self.find_in_terminal(&FindInTerminal, window, cx),
             Command::SearchSessions => self.focus_search(&FocusSearch, window, cx),
             Command::Settings => self.open_settings(window, cx),
+            Command::Usage => self.toggle_usage(window, cx),
             Command::Accounts => self.open_accounts(window, cx),
             Command::Zoom(steps) => Self::zoom(steps, window, cx),
             Command::SwitchAccount(name) => {
