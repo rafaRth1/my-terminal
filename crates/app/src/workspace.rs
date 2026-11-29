@@ -1212,6 +1212,7 @@ impl Render for Workspace {
                         div()
                             .flex()
                             .flex_1()
+                            .min_w_0()
                             .min_h_0()
                             .child(self.render_panes(cx))
                             .when_some(self.render_git_panel(cx), ParentElement::child),

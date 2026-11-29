@@ -23,7 +23,7 @@ struct PaneDivider(usize);
 impl Workspace {
     pub(super) fn render_panes(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(tab) = self.tabs.active_tab() else {
-            return div().id("panes").flex_1().min_h_0();
+            return div().id("panes").flex_1().min_w_0().min_h_0();
         };
         let count = tab.panes().len();
         let active = tab.active_pane().clone();
@@ -52,10 +52,14 @@ impl Workspace {
             children.push(pane.into_any_element());
         }
 
+        // `min_w_0`: in the row beside the git panel, the panes must not
+        // grow to their text's natural width (terminal lines never wrap),
+        // or the split overflows the window and only one pane shows.
         div()
             .id("panes")
             .flex()
             .flex_1()
+            .min_w_0()
             .min_h_0()
             .on_drag_move(
                 cx.listener(move |this, event: &DragMoveEvent<PaneDivider>, _, cx| {
