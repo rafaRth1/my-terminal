@@ -78,6 +78,12 @@ clic central en otras aplicaciones). Escribir la borra. La rueda o el touchpad
 recorren el historial; en programas de pantalla completa envía flechas, o
 eventos de rueda si el programa sigue el ratón.
 
+A la izquierda hay una columna angosta de íconos: el logo, Sesiones (muestra u
+oculta la barra lateral), Git, la paleta de comandos y, abajo, Configuración.
+La barra lateral tiene arriba **+** (nueva sesión) y el botón para ocultarla,
+el buscador y los filtros; cada proyecto es una carpeta con su contador y sus
+sesiones colgando de una línea guía.
+
 Las sesiones se listan solo en la barra lateral; la barra de título no tiene
 pestañas. Las divisiones son verticales: los paneles quedan lado a lado y cada
 sesión visible en la división aparece resaltada en la barra lateral. Clic
@@ -119,15 +125,15 @@ en lugar de abrir otra (con `$XDG_RUNTIME_DIR` disponible).
 ## Paleta de comandos
 
 `Ctrl+Shift+P` abre una búsqueda sobre todo lo que la aplicación puede hacer:
-las acciones (con su atajo), ir a cualquier sesión abierta, reanudar una
-sesión guardada, abrir cada agente instalado y cambiar de cuenta de Claude.
+las acciones (con su atajo), ir a cualquier sesión abierta, abrir cada agente
+instalado y cambiar de cuenta de Claude.
 La búsqueda es aproximada: alcanza con algunas letras en orden (`gp` encuentra
 "Toggle git panel"), y pesan más los comienzos de palabra y las letras
 seguidas. ↑/↓ eligen, Enter ejecuta, Esc o un clic afuera cierran.
 
 ## Panel de git
 
-El botón de git de la barra de título (o `Ctrl+Shift+G`) abre a la derecha un
+El ícono de git de la columna de la izquierda (o `Ctrl+Shift+G`) abre a la derecha un
 panel con el repositorio del panel enfocado: la rama, cuántos commits va
 adelante (↑) o atrás (↓) de su remoto y los archivos cambiados, con su estado
 (`M` modificado, `A` agregado, `D` borrado, `R` renombrado, `U` en conflicto,
@@ -140,15 +146,15 @@ en el mismo repositorio.
 
 ## Configuración
 
-El engranaje de la barra de título abre la configuración: fuente, tamaño y
+El engranaje, abajo en la columna de la izquierda, abre la configuración: fuente, tamaño y
 tema. Los cambios se aplican al instante a todos los paneles y se guardan en
 `$XDG_CONFIG_HOME/my-terminal/config.toml` (por defecto
 `~/.config/my-terminal/config.toml`), que también se puede editar a mano;
 todas las claves son opcionales:
 
 ```toml
-font_family = "FiraCode Nerd Font Mono"
-font_size = 14        # 6 a 48
+font_family = "JetBrainsMono Nerd Font"
+font_size = 13        # 6 a 48
 theme = "dark"        # o "light"
 ```
 
@@ -182,8 +188,7 @@ vez que se cierra una pestaña.
 
 Una sesión de Claude Code se titula igual que en la lista de sesiones de
 Claude: el último título que Claude escribió en su transcripción
-(`custom-title`), o su primer prompt mientras no haya uno. Ese título es
-también el que muestran las sesiones guardadas.
+(`custom-title`), o su primer prompt mientras no haya uno.
 
 En la lista de sesiones, un panel que ejecuta uno de estos agentes muestra su
 logo y nombre en el color de la marca (se detecta revisando los procesos bajo
@@ -193,32 +198,19 @@ terminado (verde). El buscador sobre los filtros conserva las sesiones cuyo
 título, actividad o proyecto contienen todas las palabras.
 
 Clic derecho sobre una sesión y **Rename** permite ponerle un nombre propio
-(Enter guarda, Esc cancela, vacío vuelve al título automático); el nombre se
-guarda con la sesión.
+(Enter guarda, Esc cancela, vacío vuelve al título automático); el nombre dura
+mientras la sesión está abierta.
 
 Cuando una sesión de Claude Code pasa a *esperando* (pide permiso) o a
 *terminado* y la ventana no tiene el foco, se muestra una notificación de
 escritorio con `notify-send`.
 
-## Sesiones guardadas
-
-Las sesiones de agentes (Claude Code, Codex, Antigravity, ...) se guardan cada vez
-que cambian en `$XDG_STATE_HOME/my-terminal/sessions.json` (por defecto
-`~/.local/state/my-terminal/`, permisos 0600): título, carpeta, agente, cuenta
-y, para Claude Code, su id de sesión. Los shells sin agente no se guardan.
-
-Al siguiente inicio aparecen atenuadas en la barra lateral, como **Saved ·
-click to resume**, y nada se ejecuta hasta hacer clic en una: entonces se abre
-una pestaña en su carpeta, con su cuenta, que ejecuta `claude --resume <id>`
-(Claude Code recupera la conversación completa desde su propio historial) o
-inicia de cero el otro agente. Si la sesión estaba en una división con otras,
-vuelve a esa división en su lugar y con su ancho cuando otra sesión de la
-misma división ya está abierta. La pantalla de un shell y los comandos en
-curso no se pueden recuperar. Clic derecho sobre una sesión guardada y **Forget
-session** la elimina.
+## Grupos y variables heredadas
 
 Un clic en el nombre de un proyecto de la barra lateral pliega o despliega su
-grupo; esa elección también se guarda. La búsqueda muestra coincidencias
+grupo; esa elección se guarda en `$XDG_STATE_HOME/my-terminal/sessions.json`
+(por defecto `~/.local/state/my-terminal/`). Las sesiones no se guardan ni se
+restauran: al cerrar la aplicación terminan. La búsqueda muestra coincidencias
 también en grupos plegados.
 
 Cuando my-terminal se inicia desde una sesión de Claude Code, los shells que
@@ -317,8 +309,6 @@ cargo fmt --all --check
 
 ## Limitaciones conocidas
 
-- Los shells sin agente no se guardan, así que una división restaurada solo
-  recupera los paneles de agentes.
 - Un programa que imprime y termina en milisegundos puede perder su última
   salida en Linux: el PTY informa `EIO` antes de que el kernel vacíe su búfer.
   Los programas de larga duración (shells, `claude`) no se ven afectados.
