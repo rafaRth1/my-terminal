@@ -20,6 +20,7 @@ mod terminal_view;
 mod text_field;
 mod theme;
 mod transcript;
+mod usage;
 mod workspace;
 
 use gpui::{
